@@ -86,9 +86,10 @@
       <div class="label">Voice</div>
       <div class="seg" id="segVoice">
         <button type="button" data-v="speech">Built-in speech</button>
+        <button type="button" data-v="recorded">Recorded</button>
         <button type="button" data-v="off">Off</button>
       </div>
-      <p class="small muted">Spoken cues can only use the browser's speech. It still follows the audio session setting above.</p>
+      <p class="small muted">Built-in speech is Safari's own voice, which may lower your music. Recorded plays short voice clips like the chimes (through Web Audio or the audio element, whichever the chimes use).</p>
     </div>
 
     <div class="field">
@@ -111,6 +112,18 @@
   </section>
 
   <section class="card">
+    <div class="card-head"><h2>Experiments</h2></div>
+    <label class="row first">
+      <div><b>Loud chimes</b><span class="muted">Boosts chimes and recorded voice so they cut through the music. Web Audio only.</span></div>
+      <input type="checkbox" class="switch" id="optLoud" />
+    </label>
+    <label class="row">
+      <div><b>Release after each cue</b><span class="muted">After every cue, stops all page audio and switches the session back to ambient, to try to make Safari let your music come back. Best tried with session playback.</span></div>
+      <input type="checkbox" class="switch" id="optRelease" />
+    </label>
+  </section>
+
+  <section class="card">
     <div class="card-head"><h2>Quick sound check</h2></div>
     <p class="small muted top0">Plays one cue right now with the methods above.</p>
     <div class="chips" id="quick"></div>
@@ -125,11 +138,10 @@
   <section class="card">
     <div class="card-head"><h2>Suggested runs</h2></div>
     <ol class="plan">
-      <li>Apple Music playing, voice <b>Off</b>, chimes <b>Web Audio</b>, session <b>Not set</b>.</li>
-      <li>Same, session <b>playback</b>, then <b>ambient</b>, then <b>transient</b>, then <b>transient-solo</b>.</li>
-      <li>Best session from above, chimes <b>Audio element</b>.</li>
-      <li>Best setup, voice back <b>On</b>.</li>
-      <li>Repeat the best two with <b>Amazon Music</b>.</li>
+      <li>Apple Music playing, session <b>ambient</b>, voice <b>Recorded</b>, <b>Loud chimes</b> on.</li>
+      <li>Session <b>playback</b>, voice <b>Recorded</b>, <b>Release after each cue</b> on.</li>
+      <li>Session <b>playback</b>, voice <b>Built-in speech</b>, <b>Release after each cue</b> on.</li>
+      <li>Repeat whichever worked with <b>Amazon Music</b>.</li>
       <li>Add to Home Screen (Share, then Add to Home Screen), open the icon, and do one run.</li>
       <li>A <b>lock-screen run</b>, with the silent loop off, then on.</li>
     </ol>
@@ -152,7 +164,7 @@
     <textarea id="copyBox" rows="6" readonly hidden></textarea>
   </section>
 
-  <p class="foot muted">Nothing here leaves your phone. No accounts, no tracking.</p>
+  <p class="foot muted">Nothing here leaves your phone. No accounts, no tracking. Page version <span id="ver"></span>.</p>
 </main>
 
 <!-- lock-screen prompt -->

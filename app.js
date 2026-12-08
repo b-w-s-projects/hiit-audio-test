@@ -26,12 +26,12 @@
   function load(key) { try { return JSON.parse(localStorage.getItem(key)); } catch (e) { return null; } }
   function save(key, v) { try { localStorage.setItem(key, JSON.stringify(v)); } catch (e) { /* storage full or blocked */ } }
 
-  const defaults = { session: 'default', chimes: 'webaudio', voice: 'speech', music: 'Apple Music', wake: true, keepAlive: false };
+  const defaults = { session: 'default', chimes: 'webaudio', voice: 'speech', music: 'Apple Music', wake: true, keepAlive: false, loud: false, release: false };
   let settings = Object.assign({}, defaults, load(SETTINGS_KEY) || {});
   if (!['Apple Music', 'Amazon Music', 'No music'].includes(settings.music)) settings.music = 'Apple Music';
   if (!H.SESSION_TYPES.includes(settings.session)) settings.session = 'default';
   if (!['webaudio', 'element', 'off'].includes(settings.chimes)) settings.chimes = 'webaudio';
-  if (!['speech', 'off'].includes(settings.voice)) settings.voice = 'speech';
+  if (!['speech', 'recorded', 'off'].includes(settings.voice)) settings.voice = 'speech';
   let store = load(STORE_KEY);
   if (!H.isValidStore(store)) store = { v: 1, runs: [], checklist: {} };
 
@@ -69,8 +69,20 @@
     });
   }
 
+  // ---------- recorded voice clips: fetched once while the page loads, never later ----------
+  const clipBytes = {};
+  const clipBuffers = {};
+  const clipEls = {};
+  const clipsReady = Promise.all(H.PHRASES.map((p) =>
+    fetch(H.clipFile(p)).then((r) => r.arrayBuffer()).then((b) => { clipBytes[p] = b; }).catch(() => {})));
+  function clipSeconds(p) {
+    if (clipBuffers[p]) return clipBuffers[p].duration;
+    return clipBytes[p] ? (clipBytes[p].byteLength - 44) / (22050 * 2) : 1;
+  }
+
   // ---------- Web Audio ----------
   let ctx = null;
+  let out = null;
   const buffers = {};
   function ensureCtx() {
     if (!ctx) {
@@ -84,20 +96,43 @@
         buffers[name] = b;
       }
       ctx.addEventListener('statechange', () => logEvent('Web Audio ' + ctx.state));
+      clipsReady.then(() => {
+        for (const p of H.PHRASES) {
+          if (!clipBytes[p] || clipBuffers[p]) continue;
+          ctx.decodeAudioData(clipBytes[p].slice(0)).then((b) => { clipBuffers[p] = b; }, () => {});
+        }
+      });
     }
     if (ctx.state !== 'running') ctx.resume().catch(() => {});
     return ctx;
   }
-  function playWebAudio(name) {
+  function output() {
+    // Loud chimes: boost, then a compressor so the boost doesn't distort.
+    if (!settings.loud) return ctx.destination;
+    if (!out) {
+      const gain = ctx.createGain();
+      gain.gain.value = 3;
+      const comp = ctx.createDynamicsCompressor();
+      comp.threshold.value = -12; comp.knee.value = 6; comp.ratio.value = 12;
+      comp.attack.value = 0.002; comp.release.value = 0.15;
+      gain.connect(comp); comp.connect(ctx.destination);
+      out = gain;
+    }
+    return out;
+  }
+  function playBuffer(buffer) {
     const c = ensureCtx();
     if (!c) return 'Web Audio missing';
+    if (!buffer) return 'not ready';
     const state = c.state;
     const src = c.createBufferSource();
-    src.buffer = buffers[name];
-    src.connect(c.destination);
+    src.buffer = buffer;
+    src.connect(output());
     src.start();
-    return state === 'running' ? 'ok' : 'context was ' + state;
+    if (state === 'running' || (settings.release && state === 'suspended')) return 'ok'; // waking from a release is expected
+    return 'context was ' + state;
   }
+  function playWebAudio(name) { return playBuffer(buffers[name]); }
 
   // ---------- audio elements (WAV made on the phone, no downloads) ----------
   const els = {};
@@ -108,11 +143,19 @@
   }
   function buildElements() {
     if (Object.keys(els).length) return;
+    // (clips are added here too if they finished loading)
     for (const name of Object.keys(H.NOTES)) {
       const a = new Audio(wavUrl(H.renderChime(name, 44100)));
       a.preload = 'auto';
       a.setAttribute('playsinline', '');
       els[name] = a;
+    }
+    for (const p of H.PHRASES) {
+      if (!clipBytes[p]) continue;
+      const a = new Audio(URL.createObjectURL(new Blob([clipBytes[p]], { type: 'audio/wav' })));
+      a.preload = 'auto';
+      a.setAttribute('playsinline', '');
+      els['clip:' + p] = a;
     }
     loopEl = new Audio(wavUrl(new Float32Array(44100)));
     loopEl.loop = true;
@@ -158,11 +201,53 @@
     const asked = performance.now();
     u.onstart = () => { $('now').textContent += ' (voice began ' + Math.round(performance.now() - asked) + ' ms after asked)'; };
     u.onerror = (e) => logEvent('speech error: ' + (e.error || '?'));
+    u.onend = () => scheduleRelease(0);
     speechSynthesis.speak(u);
   }
 
   // ---------- one cue ----------
+  let releaseTimer = null;
+  function wake() {
+    // Undo a release before the next cue.
+    clearTimeout(releaseTimer);
+    if (!settings.release) return;
+    applySession();
+    if (ctx && ctx.state !== 'running') ctx.resume().catch(() => {});
+  }
+  function releaseAudio() {
+    // Cues close together (3-2-1, then Work) share one hold, like the native app did.
+    if (run) {
+      const next = H.CUES.find((c) => !run.done.has(c.id));
+      if (next && next.t * 1000 - elapsedMs() < 2500) return;
+    }
+    if (ctx && ctx.state === 'running') ctx.suspend().catch(() => {});
+    for (const a of Object.values(els)) { if (!a.paused) a.pause(); }
+    if (hasSpeech) speechSynthesis.cancel();
+    if (hasSession) { try { navigator.audioSession.type = 'ambient'; sessionTouched = true; } catch (e) { /* ignore */ } }
+    if (run) logEvent('released audio, session now ' + sessionNow());
+  }
+  function scheduleRelease(ms) {
+    if (!settings.release) return;
+    clearTimeout(releaseTimer);
+    releaseTimer = setTimeout(releaseAudio, ms + 300);
+  }
+
+  function playClip(phrase) {
+    const viaElement = settings.chimes === 'element';
+    if (viaElement) {
+      buildElements();
+      const a = els['clip:' + phrase];
+      if (!a) return 'clip not loaded';
+      try { a.currentTime = 0; } catch (e) { /* not loaded yet */ }
+      const p = a.play();
+      if (p && p.catch) p.catch((e) => logEvent('clip refused: ' + e.name));
+      return 'ok';
+    }
+    return playBuffer(clipBuffers[phrase]);
+  }
+
   function playCue(chime, say) {
+    wake();
     const session = sessionNow();
     const parts = [];
     let delay = 0;
@@ -171,10 +256,21 @@
       parts.push(CHIMES_LABEL[settings.chimes] + (r === 'ok' ? '' : ' (' + r + ')'));
       delay = H.chimeLength(chime) * 1000;
     }
+    let total = delay;
     if (say && settings.voice === 'speech') {
       setTimeout(() => speak(say), delay);
       parts.push('speech');
+      total = delay + 1500; // released for real when the speech ends
+    } else if (say && settings.voice === 'recorded') {
+      const via = settings.chimes === 'element' ? 'audio element' : 'Web Audio';
+      setTimeout(() => {
+        const r = playClip(say);
+        if (r !== 'ok') logEvent('recorded "' + say + '": ' + r);
+      }, delay);
+      parts.push('recorded voice (' + via + ')');
+      total = delay + clipSeconds(say) * 1000;
     }
+    if (!(say && settings.voice === 'speech')) scheduleRelease(total);
     const label = [chime ? H.CHIME_LABEL[chime] : '', say ? '"' + say + '"' : ''].filter(Boolean).join(' + ');
     const how = parts.length ? parts.join(' + ') : 'nothing (both off)';
     $('now').textContent = label + ' via ' + how + ', session ' + session;
@@ -218,7 +314,7 @@
     if (run) return;
     // Everything audio-related happens inside this tap, which is what iPhone requires.
     const session = applySession();
-    if (settings.chimes === 'webaudio') ensureCtx();
+    if (settings.chimes === 'webaudio' || settings.voice === 'recorded' || settings.loud) ensureCtx();
     if (settings.chimes === 'element' || settings.keepAlive) unlockElements();
     if (settings.voice === 'speech') primeSpeech();
 
@@ -235,7 +331,7 @@
         when: new Date().toLocaleString([], { weekday: 'short', hour: 'numeric', minute: '2-digit' }),
         from: standalone ? 'Home Screen' : 'Safari tab',
         music: settings.music,
-        settings: { session: settings.session, sessionActual: session, chimes: settings.chimes, voice: settings.voice, keepAlive: settings.keepAlive, lockRun },
+        settings: { session: settings.session, sessionActual: session, chimes: settings.chimes, voice: settings.voice, keepAlive: settings.keepAlive, loud: settings.loud, release: settings.release, lockRun },
         cues: [],
         events: [],
         answers: {},
@@ -330,7 +426,7 @@
 
   function finishRun(stoppedEarly) {
     if (!run) return;
-    clearInterval(loopTimer); clearInterval(naiveTimer); clearTimeout(cueTimer); cancelAnimationFrame(raf);
+    clearInterval(loopTimer); clearInterval(naiveTimer); clearTimeout(cueTimer); clearTimeout(releaseTimer); cancelAnimationFrame(raf);
     const el = elapsedMs();
     run.record.clockGapMs = (Date.now() - run.t0d) - el;
     run.record.naiveErrMs = Math.round(run.naive - el);
@@ -507,6 +603,11 @@
   $('optLoop').checked = settings.keepAlive;
   $('optWake').addEventListener('change', (e) => { settings.wake = e.target.checked; save(SETTINGS_KEY, settings); });
   $('optLoop').addEventListener('change', (e) => { settings.keepAlive = e.target.checked; save(SETTINGS_KEY, settings); });
+  $('optLoud').checked = settings.loud;
+  $('optRelease').checked = settings.release;
+  $('optLoud').addEventListener('change', (e) => { if (run) { e.target.checked = settings.loud; return; } settings.loud = e.target.checked; save(SETTINGS_KEY, settings); });
+  $('optRelease').addEventListener('change', (e) => { if (run) { e.target.checked = settings.release; return; } settings.release = e.target.checked; save(SETTINGS_KEY, settings); });
+  $('ver').textContent = H.VERSION;
 
   // quick sound check
   const quick = [
@@ -522,9 +623,9 @@
       if (run) return;
       applySession();
       sessionNote();
-      if (q.chime && settings.chimes === 'webaudio') ensureCtx();
-      if (q.chime && settings.chimes === 'element') unlockElements(q.chime);
-      if (q.say && settings.voice !== 'speech') { $('now').textContent = 'Voice is off. Turn on Built-in speech above.'; return; }
+      if (settings.chimes === 'webaudio' || settings.voice === 'recorded') ensureCtx();
+      if (settings.chimes === 'element') unlockElements(q.chime);
+      if (q.say && settings.voice === 'off') { $('now').textContent = 'Voice is off. Pick Built-in speech or Recorded above.'; return; }
       if (q.chime && settings.chimes === 'off') { $('now').textContent = 'Chimes are off. Pick Web Audio or Audio element above.'; return; }
       playCue(q.chime || null, q.say || null);
     });

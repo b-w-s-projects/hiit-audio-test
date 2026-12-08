@@ -135,3 +135,10 @@ test('isValidStore rejects junk', () => {
   assert.equal(H.isValidStore({ v: 1, runs: 'x', checklist: {} }), false);
   assert.equal(H.isValidStore({ v: 1, runs: [], checklist: {} }), true);
 });
+
+test('every phrase has a recorded clip file', () => {
+  const fs = require('node:fs');
+  const path = require('node:path');
+  assert.equal(H.clipFile('Rest, one minute'), 'voice/rest-one-minute.wav');
+  for (const p of H.PHRASES) assert.ok(fs.existsSync(path.join(__dirname, '..', H.clipFile(p))), p);
+});

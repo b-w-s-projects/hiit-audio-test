@@ -37,6 +37,11 @@
     halfway: 'Halfway bell', tenSeconds: '10-second warning', finish: 'Finish chime',
   };
   const PHRASES = ['Get ready', 'Work', 'Halfway', 'Ten seconds', 'Rest, one minute', 'Workout complete'];
+  const VERSION = '3';
+  /** File name of the recorded clip for a phrase, e.g. "Rest, one minute" -> "voice/rest-one-minute.wav". */
+  function clipFile(phrase) {
+    return 'voice/' + phrase.toLowerCase().replace(/[^a-z ]/g, '').trim().replace(/ +/g, '-') + '.wav';
+  }
 
   // A cue more than this late is treated as missed (the page was paused) and is not played,
   // so a locked phone doesn't blast a pile of stale cues the moment it wakes.
@@ -158,7 +163,9 @@
   ];
 
   function describeSettings(s) {
-    const parts = ['session ' + (!s.session || s.session === 'default' ? 'not set' : s.session), 'chimes ' + ({ webaudio: 'Web Audio', element: 'audio element', off: 'off' }[s.chimes] || s.chimes), 'voice ' + (s.voice === 'speech' ? 'speech' : 'off')];
+    const parts = ['session ' + (!s.session || s.session === 'default' ? 'not set' : s.session), 'chimes ' + ({ webaudio: 'Web Audio', element: 'audio element', off: 'off' }[s.chimes] || s.chimes), 'voice ' + ({ speech: 'speech', recorded: 'recorded clips', off: 'off' }[s.voice] || s.voice)];
+    if (s.loud) parts.push('loud chimes');
+    if (s.release) parts.push('release after cue');
     if (s.keepAlive) parts.push('silent loop on');
     if (s.lockRun) parts.push('lock-screen run');
     return parts.join(', ');
@@ -183,7 +190,7 @@
 
   function formatResults(data) {
     const lines = [];
-    lines.push('HIIT audio test results');
+    lines.push('HIIT audio test results (page version ' + VERSION + ')');
     lines.push('Device: ' + (data.device || 'unknown'));
     lines.push('Opened from: ' + (data.standalone ? 'Home Screen icon' : 'Safari tab'));
     lines.push('');
@@ -214,7 +221,7 @@
   }
 
   const api = {
-    RUN_LENGTH, FINISH_AT, LOCK_PROMPT_AT, PHASES, CUES, CHIME_LABEL, PHRASES, STALE_MS, NOTES,
+    VERSION, clipFile, RUN_LENGTH, FINISH_AT, LOCK_PROMPT_AT, PHASES, CUES, CHIME_LABEL, PHRASES, STALE_MS, NOTES,
     SESSION_TYPES, CHECKLIST, RUN_QUESTIONS,
     phaseAt, dueCues, lateness, remainingInPhase, fmtClock, stats,
     chimeLength, renderChime, encodeWav, describeSettings, summarizeRun, formatResults, isValidStore,
