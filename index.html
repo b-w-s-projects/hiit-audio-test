@@ -1,0 +1,182 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>HIIT Audio Test</title>
+<meta name="description" content="Tests whether interval-timer chimes and voice cues work over your music on iPhone." />
+<meta name="theme-color" content="#0e1014" media="(prefers-color-scheme: dark)" />
+<meta name="theme-color" content="#f3f4f7" media="(prefers-color-scheme: light)" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+<meta name="apple-mobile-web-app-title" content="HIIT Test" />
+<link rel="manifest" href="manifest.webmanifest" />
+<link rel="apple-touch-icon" href="icons/icon-180.png" />
+<link rel="icon" href="icons/icon-192.png" sizes="192x192" />
+<link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+<main class="screen">
+  <header class="masthead">
+    <div class="logo" aria-hidden="true">♪</div>
+    <h1>HIIT Audio Test</h1>
+    <p class="sub">Start your music first, then run the 2-minute test.</p>
+    <p class="env" id="env"></p>
+  </header>
+
+  <!-- ============ RUN ============ -->
+  <section class="card run" id="runCard" data-kind="idle">
+    <div class="phase" id="phase">Ready</div>
+    <div class="big" id="big">2:00</div>
+    <div class="clock"><span id="elapsed">0:00</span> of 2:10</div>
+    <div class="now" id="now">Nothing played yet</div>
+    <div class="btns">
+      <button class="btn primary" id="startBtn" type="button">Start test run</button>
+      <button class="btn soft" id="lockBtn" type="button">Start lock-screen run</button>
+      <button class="btn danger" id="stopBtn" type="button" hidden>Stop</button>
+    </div>
+    <p class="small muted" id="runHint">The lock-screen run tells you when to press the side button, partway through the rest.</p>
+  </section>
+
+  <section class="card">
+    <div class="card-head"><h2>Timing and screen</h2><span class="count" id="wakeState">Wake lock: off</span></div>
+    <div class="grid" id="drift">
+      <div><span class="k">Real clock</span><b id="dPerf">0.0 s</b></div>
+      <div><span class="k">Date clock</span><b id="dDate">0.0 s</b></div>
+      <div><span class="k">Clocks disagree by</span><b id="dGap">0 ms</b></div>
+      <div><span class="k">Tick-counting error</span><b id="dNaive">0 ms</b></div>
+      <div><span class="k">Last cue late by</span><b id="dLast">-</b></div>
+      <div><span class="k">Worst cue late by</span><b id="dMax">-</b></div>
+      <div><span class="k">Audio clock drift</span><b id="dAudio">-</b></div>
+      <div><span class="k">Missed cues</span><b id="dMissed">0</b></div>
+    </div>
+    <p class="small muted">The timer always follows the real clock. "Tick-counting error" shows how far off a timer that just counts ticks would be, for comparison. Under 100 ms late is fine.</p>
+  </section>
+
+  <!-- ============ AFTER A RUN ============ -->
+  <section class="card" id="afterCard" hidden>
+    <div class="card-head"><h2>How did that run go?</h2></div>
+    <p class="small muted top0" id="afterSettings"></p>
+    <div id="afterQs"></div>
+    <textarea id="afterNote" rows="2" placeholder="Anything else you noticed (optional)"></textarea>
+    <button class="btn primary" id="saveRun" type="button">Save this run</button>
+  </section>
+
+  <!-- ============ SETTINGS ============ -->
+  <section class="card">
+    <div class="card-head"><h2>Audio methods</h2></div>
+
+    <div class="field">
+      <div class="label">Safari audio session</div>
+      <div class="seg wrap" id="segSession"></div>
+      <p class="small muted" id="sessionNote"></p>
+    </div>
+
+    <div class="field">
+      <div class="label">Chimes play through</div>
+      <div class="seg" id="segChimes">
+        <button type="button" data-v="webaudio">Web Audio</button>
+        <button type="button" data-v="element">Audio element</button>
+        <button type="button" data-v="off">Off</button>
+      </div>
+    </div>
+
+    <div class="field">
+      <div class="label">Voice</div>
+      <div class="seg" id="segVoice">
+        <button type="button" data-v="speech">Built-in speech</button>
+        <button type="button" data-v="off">Off</button>
+      </div>
+      <p class="small muted">Spoken cues can only use the browser's speech. It still follows the audio session setting above.</p>
+    </div>
+
+    <div class="field">
+      <div class="label">Music app (for your notes)</div>
+      <div class="seg" id="segMusic">
+        <button type="button" data-v="Spotify">Spotify</button>
+        <button type="button" data-v="Apple Music">Apple Music</button>
+        <button type="button" data-v="No music">None</button>
+      </div>
+    </div>
+
+    <label class="row">
+      <div><b>Keep screen awake</b><span class="muted">Uses the Screen Wake Lock during normal runs. Always off for the lock-screen run.</span></div>
+      <input type="checkbox" class="switch" id="optWake" />
+    </label>
+    <label class="row">
+      <div><b>Silent loop during run</b><span class="muted">Experiment: plays silence through an audio element to see if it keeps cues going with the screen locked. May show up on the lock screen.</span></div>
+      <input type="checkbox" class="switch" id="optLoop" />
+    </label>
+  </section>
+
+  <section class="card">
+    <div class="card-head"><h2>Quick sound check</h2></div>
+    <p class="small muted top0">Plays one cue right now with the methods above.</p>
+    <div class="chips" id="quick"></div>
+  </section>
+
+  <section class="card" id="logCard">
+    <div class="card-head"><h2>Cue log</h2><span class="count" id="logCount"></span></div>
+    <ol class="log" id="log"><li class="muted">Start a run to see each cue, how it played, and how late it was.</li></ol>
+  </section>
+
+  <!-- ============ CHECKLIST ============ -->
+  <section class="card">
+    <div class="card-head"><h2>Suggested runs</h2></div>
+    <ol class="plan">
+      <li>Spotify playing, session <b>Not set</b>, chimes <b>Web Audio</b>.</li>
+      <li>Same, session <b>ambient</b>, then <b>playback</b>, then <b>transient</b>, then <b>transient-solo</b>.</li>
+      <li>Best session from above, chimes <b>Audio element</b>.</li>
+      <li>Repeat the best two with <b>Apple Music</b>.</li>
+      <li>Add to Home Screen (Share, then Add to Home Screen), open the icon, and do one run.</li>
+      <li>A <b>lock-screen run</b>, with the silent loop off, then on.</li>
+    </ol>
+    <p class="small muted">After each run, answer the quick questions and tap Save. Runs and answers stay on this phone.</p>
+  </section>
+
+  <section class="card">
+    <div class="card-head"><h2>What we learned</h2></div>
+    <div id="checklist"></div>
+  </section>
+
+  <section class="card">
+    <div class="card-head"><h2>Saved runs</h2><span class="count" id="runCount"></span></div>
+    <ol class="log" id="runs"></ol>
+    <div class="btns">
+      <button class="btn primary" id="copyBtn" type="button">Copy results</button>
+      <button class="btn soft" id="clearBtn" type="button">Clear all results</button>
+    </div>
+    <p class="small muted">Copy results, then paste them into the chat so we can decide on the full timer.</p>
+    <textarea id="copyBox" rows="6" readonly hidden></textarea>
+  </section>
+
+  <p class="foot muted">Nothing here leaves your phone. No accounts, no tracking.</p>
+</main>
+
+<!-- lock-screen prompt -->
+<div class="overlay" id="lockPrompt" hidden>
+  <div class="overlay-card">
+    <div class="big-emoji" aria-hidden="true">🔒</div>
+    <h2>Lock the phone now</h2>
+    <p>Press the side button. Listen for the 10-second warning, countdown and finish chime, then unlock at about 2:10.</p>
+    <button class="btn soft" id="lockDismiss" type="button">OK</button>
+  </div>
+</div>
+
+<!-- confirm sheet -->
+<div class="overlay" id="confirm" hidden>
+  <div class="overlay-card">
+    <h2>Clear all results?</h2>
+    <p>This removes saved runs and checklist answers from this phone.</p>
+    <div class="btns">
+      <button class="btn danger" id="confirmYes" type="button">Clear</button>
+      <button class="btn soft" id="confirmNo" type="button">Cancel</button>
+    </div>
+  </div>
+</div>
+
+<script src="logic.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
