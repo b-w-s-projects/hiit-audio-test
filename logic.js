@@ -37,12 +37,12 @@
     halfway: 'Halfway bell', tenSeconds: '10-second warning', finish: 'Finish chime',
   };
   const PHRASES = ['Get ready', 'Work', 'Halfway', 'Ten seconds', 'Rest, one minute', 'Workout complete'];
-  const VERSION = '5';
+  const VERSION = '6';
   const VOICE_STYLES = [
     { id: 'samantha', label: 'Samantha, calm' },
     { id: 'samantha-energetic', label: 'Samantha, energetic' },
-    { id: 'reed', label: 'Reed, energetic' },
-    { id: 'karen', label: 'Karen, energetic' },
+    { id: 'reed', label: 'Reed (man), energetic' },
+    { id: 'karen', label: 'Karen (Australian)' },
   ];
   /** File of the recorded clip, e.g. ("Rest, one minute", "reed") -> "voice/reed/rest-one-minute.wav". */
   function clipFile(phrase, style) {

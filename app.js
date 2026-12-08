@@ -77,7 +77,7 @@
   const clipKeys = [];
   for (const st of H.VOICE_STYLES) for (const p of H.PHRASES) clipKeys.push({ key: st.id + '|' + p, file: H.clipFile(p, st.id) });
   const clipsReady = Promise.all(clipKeys.map((c) =>
-    fetch(c.file).then((r) => r.arrayBuffer()).then((b) => { clipBytes[c.key] = b; }).catch(() => {})));
+    fetch(c.file + '?v=' + H.VERSION).then((r) => r.arrayBuffer()).then((b) => { clipBytes[c.key] = b; }).catch(() => {})));
   function clipKey(p) { return settings.voiceStyle + '|' + p; }
   function clipSeconds(p) {
     const k = clipKey(p);
@@ -305,7 +305,8 @@
       setTimeout(() => {
         playClip(say).then((r) => {
           if (r !== 'ok') logEvent('recorded "' + say + '": ' + r);
-          setStatus('"' + say + '" (' + VOICE_NAME() + '): ' + (r === 'ok' ? 'played' : r));
+          const secs = clipBuffers[clipKey(say)] ? ', ' + clipBuffers[clipKey(say)].duration.toFixed(2) + ' s clip' : '';
+          setStatus('"' + say + '" (' + VOICE_NAME() + '): ' + (r === 'ok' ? 'played' + secs : r));
         });
       }, delay);
       parts.push('recorded voice (' + via + ')');
