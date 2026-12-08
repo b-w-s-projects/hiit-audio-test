@@ -37,10 +37,16 @@
     halfway: 'Halfway bell', tenSeconds: '10-second warning', finish: 'Finish chime',
   };
   const PHRASES = ['Get ready', 'Work', 'Halfway', 'Ten seconds', 'Rest, one minute', 'Workout complete'];
-  const VERSION = '3';
-  /** File name of the recorded clip for a phrase, e.g. "Rest, one minute" -> "voice/rest-one-minute.wav". */
-  function clipFile(phrase) {
-    return 'voice/' + phrase.toLowerCase().replace(/[^a-z ]/g, '').trim().replace(/ +/g, '-') + '.wav';
+  const VERSION = '4';
+  const VOICE_STYLES = [
+    { id: 'samantha', label: 'Samantha, calm' },
+    { id: 'samantha-energetic', label: 'Samantha, energetic' },
+    { id: 'reed', label: 'Reed, energetic' },
+    { id: 'karen', label: 'Karen, energetic' },
+  ];
+  /** File of the recorded clip, e.g. ("Rest, one minute", "reed") -> "voice/reed/rest-one-minute.wav". */
+  function clipFile(phrase, style) {
+    return 'voice/' + (style || 'samantha') + '/' + phrase.toLowerCase().replace(/[^a-z ]/g, '').trim().replace(/ +/g, '-') + '.wav';
   }
 
   // A cue more than this late is treated as missed (the page was paused) and is not played,
@@ -163,7 +169,7 @@
   ];
 
   function describeSettings(s) {
-    const parts = ['session ' + (!s.session || s.session === 'default' ? 'not set' : s.session), 'chimes ' + ({ webaudio: 'Web Audio', element: 'audio element', off: 'off' }[s.chimes] || s.chimes), 'voice ' + ({ speech: 'speech', recorded: 'recorded clips', off: 'off' }[s.voice] || s.voice)];
+    const parts = ['session ' + (!s.session || s.session === 'default' ? 'not set' : s.session), 'chimes ' + ({ webaudio: 'Web Audio', element: 'audio element', off: 'off' }[s.chimes] || s.chimes), 'voice ' + ({ speech: 'speech', recorded: 'recorded clips' + (s.voiceStyle ? ' (' + s.voiceStyle + ')' : ''), off: 'off' }[s.voice] || s.voice)];
     if (s.loud) parts.push('loud chimes');
     if (s.release) parts.push('release after cue');
     if (s.keepAlive) parts.push('silent loop on');
@@ -221,7 +227,7 @@
   }
 
   const api = {
-    VERSION, clipFile, RUN_LENGTH, FINISH_AT, LOCK_PROMPT_AT, PHASES, CUES, CHIME_LABEL, PHRASES, STALE_MS, NOTES,
+    VERSION, VOICE_STYLES, clipFile, RUN_LENGTH, FINISH_AT, LOCK_PROMPT_AT, PHASES, CUES, CHIME_LABEL, PHRASES, STALE_MS, NOTES,
     SESSION_TYPES, CHECKLIST, RUN_QUESTIONS,
     phaseAt, dueCues, lateness, remainingInPhase, fmtClock, stats,
     chimeLength, renderChime, encodeWav, describeSettings, summarizeRun, formatResults, isValidStore,

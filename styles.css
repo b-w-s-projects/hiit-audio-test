@@ -115,6 +115,8 @@ h2 { font-size: 17px; margin: 0; font-weight: 700; letter-spacing: -0.01em; }
 .seg { display: flex; gap: 4px; background: var(--surface-2); border-radius: 14px; padding: 4px; }
 .seg.wrap { flex-wrap: wrap; }
 .seg.wrap button { flex: 1 1 30%; }
+#segStyle button { flex: 1 1 45%; }
+.top8 { margin-top: 8px; }
 .seg button {
   appearance: none; border: 0; background: transparent; color: var(--text); font: inherit;
   font-size: 15px; font-weight: 600; min-height: 40px; border-radius: 10px; flex: 1; padding: 0 6px; cursor: pointer;

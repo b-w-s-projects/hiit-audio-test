@@ -26,12 +26,13 @@
   function load(key) { try { return JSON.parse(localStorage.getItem(key)); } catch (e) { return null; } }
   function save(key, v) { try { localStorage.setItem(key, JSON.stringify(v)); } catch (e) { /* storage full or blocked */ } }
 
-  const defaults = { session: 'default', chimes: 'webaudio', voice: 'speech', music: 'Apple Music', wake: true, keepAlive: false, loud: false, release: false };
+  const defaults = { session: 'default', chimes: 'webaudio', voice: 'speech', music: 'Apple Music', wake: true, keepAlive: false, loud: false, release: false, voiceStyle: 'samantha-energetic' };
   let settings = Object.assign({}, defaults, load(SETTINGS_KEY) || {});
   if (!['Apple Music', 'Amazon Music', 'No music'].includes(settings.music)) settings.music = 'Apple Music';
   if (!H.SESSION_TYPES.includes(settings.session)) settings.session = 'default';
   if (!['webaudio', 'element', 'off'].includes(settings.chimes)) settings.chimes = 'webaudio';
   if (!['speech', 'recorded', 'off'].includes(settings.voice)) settings.voice = 'speech';
+  if (!H.VOICE_STYLES.some((v) => v.id === settings.voiceStyle)) settings.voiceStyle = 'samantha-energetic';
   let store = load(STORE_KEY);
   if (!H.isValidStore(store)) store = { v: 1, runs: [], checklist: {} };
 
@@ -73,11 +74,15 @@
   const clipBytes = {};
   const clipBuffers = {};
   const clipEls = {};
-  const clipsReady = Promise.all(H.PHRASES.map((p) =>
-    fetch(H.clipFile(p)).then((r) => r.arrayBuffer()).then((b) => { clipBytes[p] = b; }).catch(() => {})));
+  const clipKeys = [];
+  for (const st of H.VOICE_STYLES) for (const p of H.PHRASES) clipKeys.push({ key: st.id + '|' + p, file: H.clipFile(p, st.id) });
+  const clipsReady = Promise.all(clipKeys.map((c) =>
+    fetch(c.file).then((r) => r.arrayBuffer()).then((b) => { clipBytes[c.key] = b; }).catch(() => {})));
+  function clipKey(p) { return settings.voiceStyle + '|' + p; }
   function clipSeconds(p) {
-    if (clipBuffers[p]) return clipBuffers[p].duration;
-    return clipBytes[p] ? (clipBytes[p].byteLength - 44) / (22050 * 2) : 1;
+    const k = clipKey(p);
+    if (clipBuffers[k]) return clipBuffers[k].duration;
+    return clipBytes[k] ? (clipBytes[k].byteLength - 44) / (22050 * 2) : 1;
   }
 
   // ---------- Web Audio ----------
@@ -97,9 +102,9 @@
       }
       ctx.addEventListener('statechange', () => logEvent('Web Audio ' + ctx.state));
       clipsReady.then(() => {
-        for (const p of H.PHRASES) {
-          if (!clipBytes[p] || clipBuffers[p]) continue;
-          ctx.decodeAudioData(clipBytes[p].slice(0)).then((b) => { clipBuffers[p] = b; }, () => {});
+        for (const { key } of clipKeys) {
+          if (!clipBytes[key] || clipBuffers[key]) continue;
+          ctx.decodeAudioData(clipBytes[key].slice(0)).then((b) => { clipBuffers[key] = b; }, () => {});
         }
       });
     }
@@ -150,12 +155,12 @@
       a.setAttribute('playsinline', '');
       els[name] = a;
     }
-    for (const p of H.PHRASES) {
-      if (!clipBytes[p]) continue;
-      const a = new Audio(URL.createObjectURL(new Blob([clipBytes[p]], { type: 'audio/wav' })));
+    for (const { key } of clipKeys) {
+      if (!clipBytes[key]) continue;
+      const a = new Audio(URL.createObjectURL(new Blob([clipBytes[key]], { type: 'audio/wav' })));
       a.preload = 'auto';
       a.setAttribute('playsinline', '');
-      els['clip:' + p] = a;
+      els['clip:' + key] = a;
     }
     loopEl = new Audio(wavUrl(new Float32Array(44100)));
     loopEl.loop = true;
@@ -236,14 +241,14 @@
     const viaElement = settings.chimes === 'element';
     if (viaElement) {
       buildElements();
-      const a = els['clip:' + phrase];
+      const a = els['clip:' + clipKey(phrase)];
       if (!a) return 'clip not loaded';
       try { a.currentTime = 0; } catch (e) { /* not loaded yet */ }
       const p = a.play();
       if (p && p.catch) p.catch((e) => logEvent('clip refused: ' + e.name));
       return 'ok';
     }
-    return playBuffer(clipBuffers[phrase]);
+    return playBuffer(clipBuffers[clipKey(phrase)]);
   }
 
   function playCue(chime, say) {
@@ -331,7 +336,7 @@
         when: new Date().toLocaleString([], { weekday: 'short', hour: 'numeric', minute: '2-digit' }),
         from: standalone ? 'Home Screen' : 'Safari tab',
         music: settings.music,
-        settings: { session: settings.session, sessionActual: session, chimes: settings.chimes, voice: settings.voice, keepAlive: settings.keepAlive, loud: settings.loud, release: settings.release, lockRun },
+        settings: { session: settings.session, sessionActual: session, chimes: settings.chimes, voice: settings.voice, voiceStyle: settings.voice === 'recorded' ? settings.voiceStyle : null, keepAlive: settings.keepAlive, loud: settings.loud, release: settings.release, lockRun },
         cues: [],
         events: [],
         answers: {},
@@ -594,7 +599,17 @@
   }
   bindSeg('segSession', 'session', () => { applySession(); sessionNote(); });
   bindSeg('segChimes', 'chimes');
-  bindSeg('segVoice', 'voice');
+  for (const st of H.VOICE_STYLES) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.dataset.v = st.id;
+    b.textContent = st.label;
+    $('segStyle').appendChild(b);
+  }
+  const syncStyle = () => { $('segStyle').hidden = settings.voice !== 'recorded'; };
+  bindSeg('segVoice', 'voice', syncStyle);
+  bindSeg('segStyle', 'voiceStyle');
+  syncStyle();
   bindSeg('segMusic', 'music');
   sessionNote();
   if (!hasSpeech) $('segVoice').querySelector('[data-v="speech"]').disabled = true;
