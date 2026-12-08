@@ -37,7 +37,7 @@
     halfway: 'Halfway bell', tenSeconds: '10-second warning', finish: 'Finish chime',
   };
   const PHRASES = ['Get ready', 'Work', 'Halfway', 'Ten seconds', 'Rest, one minute', 'Workout complete'];
-  const VERSION = '4';
+  const VERSION = '5';
   const VOICE_STYLES = [
     { id: 'samantha', label: 'Samantha, calm' },
     { id: 'samantha-energetic', label: 'Samantha, energetic' },

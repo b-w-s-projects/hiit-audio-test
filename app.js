@@ -104,7 +104,7 @@
       clipsReady.then(() => {
         for (const { key } of clipKeys) {
           if (!clipBytes[key] || clipBuffers[key]) continue;
-          ctx.decodeAudioData(clipBytes[key].slice(0)).then((b) => { clipBuffers[key] = b; }, () => {});
+          decodeClip(key);
         }
       });
     }
@@ -204,11 +204,20 @@
     u.lang = 'en-US';
     u.rate = 1;
     const asked = performance.now();
-    u.onstart = () => { $('now').textContent += ' (voice began ' + Math.round(performance.now() - asked) + ' ms after asked)'; };
-    u.onerror = (e) => logEvent('speech error: ' + (e.error || '?'));
+    let began = false;
+    u.onstart = () => {
+      began = true;
+      $('now').textContent += ' (voice began ' + Math.round(performance.now() - asked) + ' ms after asked)';
+      setStatus('"' + text + '" (built-in speech): playing');
+    };
+    u.onerror = (e) => { logEvent('speech error: ' + (e.error || '?')); setStatus('Built-in speech error: ' + (e.error || 'unknown')); };
+    setTimeout(() => { if (!began) setStatus('Built-in speech did not start. Try Recorded instead.'); }, 2500);
     u.onend = () => scheduleRelease(0);
     speechSynthesis.speak(u);
   }
+
+  const VOICE_NAME = () => (H.VOICE_STYLES.find((v) => v.id === settings.voiceStyle) || {}).label || settings.voiceStyle;
+  function setStatus(text) { const el = $('quickStatus'); if (el) el.textContent = text; }
 
   // ---------- one cue ----------
   let releaseTimer = null;
@@ -237,19 +246,44 @@
     releaseTimer = setTimeout(releaseAudio, ms + 300);
   }
 
-  function playClip(phrase) {
-    const viaElement = settings.chimes === 'element';
-    if (viaElement) {
-      buildElements();
-      const a = els['clip:' + clipKey(phrase)];
-      if (!a) return 'clip not loaded';
-      try { a.currentTime = 0; } catch (e) { /* not loaded yet */ }
-      const p = a.play();
-      if (p && p.catch) p.catch((e) => logEvent('clip refused: ' + e.name));
-      return 'ok';
+  // Decode a clip for Web Audio (callback form works on every Safari). Resolves to the buffer or null.
+  const decoding = {};
+  function decodeClip(key) {
+    if (clipBuffers[key]) return Promise.resolve(clipBuffers[key]);
+    if (!decoding[key]) {
+      decoding[key] = clipsReady.then(() => new Promise((resolve) => {
+        if (!clipBytes[key] || !ensureCtx()) { resolve(null); return; }
+        try {
+          ctx.decodeAudioData(clipBytes[key].slice(0), (b) => { clipBuffers[key] = b; resolve(b); }, () => resolve(null));
+        } catch (e) { resolve(null); }
+      })).then((b) => { if (!b) delete decoding[key]; return b; });
     }
-    return playBuffer(clipBuffers[clipKey(phrase)]);
+    return decoding[key];
   }
+  function playClipElement(key) {
+    buildElements();
+    let a = els['clip:' + key];
+    if (!a && clipBytes[key]) {
+      a = new Audio(URL.createObjectURL(new Blob([clipBytes[key]], { type: 'audio/wav' })));
+      a.setAttribute('playsinline', '');
+      els['clip:' + key] = a;
+    }
+    if (!a) return Promise.resolve('clip not loaded');
+    try { a.currentTime = 0; } catch (e) { /* not loaded yet */ }
+    a.muted = false;
+    const p = a.play();
+    return p && p.then ? p.then(() => 'ok', (e) => 'refused (' + e.name + ')') : Promise.resolve('ok');
+  }
+  async function playClip(phrase) {
+    const key = clipKey(phrase);
+    if (!clipBytes[key]) await clipsReady;
+    if (!clipBytes[key]) return 'clip failed to load';
+    if (settings.chimes === 'element') return playClipElement(key);
+    const b = clipBuffers[key] || await decodeClip(key);
+    if (!b) return playClipElement(key).then((r) => (r === 'ok' ? 'ok (fell back to audio element)' : r));
+    return playBuffer(b);
+  }
+
 
   function playCue(chime, say) {
     wake();
@@ -269,8 +303,10 @@
     } else if (say && settings.voice === 'recorded') {
       const via = settings.chimes === 'element' ? 'audio element' : 'Web Audio';
       setTimeout(() => {
-        const r = playClip(say);
-        if (r !== 'ok') logEvent('recorded "' + say + '": ' + r);
+        playClip(say).then((r) => {
+          if (r !== 'ok') logEvent('recorded "' + say + '": ' + r);
+          setStatus('"' + say + '" (' + VOICE_NAME() + '): ' + (r === 'ok' ? 'played' : r));
+        });
       }, delay);
       parts.push('recorded voice (' + via + ')');
       total = delay + clipSeconds(say) * 1000;
@@ -279,6 +315,7 @@
     const label = [chime ? H.CHIME_LABEL[chime] : '', say ? '"' + say + '"' : ''].filter(Boolean).join(' + ');
     const how = parts.length ? parts.join(' + ') : 'nothing (both off)';
     $('now').textContent = label + ' via ' + how + ', session ' + session;
+    if (!(say && settings.voice === 'recorded')) setStatus(label + ': ' + how);
     return { how, session };
   }
 
