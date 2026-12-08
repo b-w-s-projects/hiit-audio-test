@@ -26,8 +26,9 @@
   function load(key) { try { return JSON.parse(localStorage.getItem(key)); } catch (e) { return null; } }
   function save(key, v) { try { localStorage.setItem(key, JSON.stringify(v)); } catch (e) { /* storage full or blocked */ } }
 
-  const defaults = { session: 'default', chimes: 'webaudio', voice: 'speech', music: 'Spotify', wake: true, keepAlive: false };
+  const defaults = { session: 'default', chimes: 'webaudio', voice: 'speech', music: 'Apple Music', wake: true, keepAlive: false };
   let settings = Object.assign({}, defaults, load(SETTINGS_KEY) || {});
+  if (!['Apple Music', 'Amazon Music', 'No music'].includes(settings.music)) settings.music = 'Apple Music';
   if (!H.SESSION_TYPES.includes(settings.session)) settings.session = 'default';
   if (!['webaudio', 'element', 'off'].includes(settings.chimes)) settings.chimes = 'webaudio';
   if (!['speech', 'off'].includes(settings.voice)) settings.voice = 'speech';

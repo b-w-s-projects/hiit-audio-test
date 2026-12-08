@@ -117,7 +117,7 @@ test('formatResults includes device, checklist answers and runs', () => {
   const text = H.formatResults({
     device: 'iOS 18.5', standalone: true,
     checklist: { awake: { answer: 'yes', note: 'all run' } },
-    runs: [{ when: 'Sat 9:00 AM', from: 'Home Screen', music: 'Spotify', settings: { session: 'playback', chimes: 'webaudio', voice: 'speech', keepAlive: false, lockRun: true }, cues: [{ lateMs: 5 }], events: ['0:53 screen off / page hidden'], answers: { chimes: 'yes', paused: 'no' }, note: 'great' }],
+    runs: [{ when: 'Sat 9:00 AM', from: 'Home Screen', music: 'Apple Music', settings: { session: 'playback', chimes: 'webaudio', voice: 'speech', keepAlive: false, lockRun: true }, cues: [{ lateMs: 5 }], events: ['0:53 screen off / page hidden'], answers: { chimes: 'yes', paused: 'no' }, note: 'great' }],
   });
   assert.match(text, /iOS 18\.5/);
   assert.match(text, /Home Screen icon/);

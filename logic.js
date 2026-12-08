@@ -137,8 +137,8 @@
   const SESSION_TYPES = ['default', 'auto', 'ambient', 'playback', 'transient', 'transient-solo'];
 
   const CHECKLIST = [
-    { id: 'overSpotify', q: 'Chimes and voice play over Spotify without stopping it' },
     { id: 'overApple', q: 'Chimes and voice play over Apple Music without stopping it' },
+    { id: 'overAmazon', q: 'Chimes and voice play over Amazon Music without stopping it' },
     { id: 'dips', q: 'The music dips (gets quieter) during cues' },
     { id: 'comesBack', q: 'The music comes back to full volume after every cue' },
     { id: 'leftPaused', q: 'Something left my music paused at least once' },
