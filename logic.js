@@ -19,15 +19,15 @@
   const CUES = [
     { t: 0, chime: 'getReady', say: 'Get ready' },
     { t: 7, chime: 'tick' }, { t: 8, chime: 'tick' }, { t: 9, chime: 'tick' },
-    { t: 10, chime: 'start' },
-    { t: 30, chime: 'halfway' },
+    { t: 10, chime: 'start', say: 'Work' },
+    { t: 30, chime: 'halfway', say: 'Halfway' },
     { t: 40, chime: 'tenSeconds', say: 'Ten seconds' },
     { t: 47, chime: 'tick' }, { t: 48, chime: 'tick' }, { t: 49, chime: 'tick' },
     { t: 50, chime: 'rest', say: 'Rest, one minute' },
-    { t: 80, chime: 'halfway' },
+    { t: 80, chime: 'halfway', say: 'Halfway' },
     { t: 100, chime: 'tenSeconds', say: 'Ten seconds' },
     { t: 107, chime: 'tick' }, { t: 108, chime: 'tick' }, { t: 109, chime: 'tick' },
-    { t: 110, chime: 'start' },
+    { t: 110, chime: 'start', say: 'Work' },
     { t: 117, chime: 'tick' }, { t: 118, chime: 'tick' }, { t: 119, chime: 'tick' },
     { t: 120, chime: 'finish', say: 'Workout complete' },
   ].map((c, i) => Object.assign({ id: i }, c));
@@ -36,7 +36,7 @@
     getReady: 'Get-ready tone', tick: 'Countdown tick', start: 'Start chime', rest: 'Rest chime',
     halfway: 'Halfway bell', tenSeconds: '10-second warning', finish: 'Finish chime',
   };
-  const PHRASES = ['Get ready', 'Ten seconds', 'Rest, one minute', 'Workout complete'];
+  const PHRASES = ['Get ready', 'Work', 'Halfway', 'Ten seconds', 'Rest, one minute', 'Workout complete'];
 
   // A cue more than this late is treated as missed (the page was paused) and is not played,
   // so a locked phone doesn't blast a pile of stale cues the moment it wakes.
